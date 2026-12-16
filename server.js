@@ -26,4 +26,4 @@ wss.on('connection',s=>{
  if(['offer','answer','ice'].includes(m.type)){const other=r.tx===s?r.rx:r.tx;send(other,m);}
  });
 });
-server.listen(port,'0.0.0.0',()=>{console.log('PC: http://localhost:'+port);for(const list of Object.values(networkInterfaces()))for(const a of list||[])if(a.family==='IPv4'&&!a.internal)console.log('Celular: http://'+a.address+':'+port);});
+server.listen(port,'0.0.0.0',()=>{console.log('PC: http://localhost:'+port);for(const list of Object.values(networkInterfaces()))for(const a of list||[])if(a.family==='IPv4'&&!a.internal)console.log('Celular: http://'+a.address+':'+port+'/?transport=usb');});
