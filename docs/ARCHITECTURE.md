@@ -1,0 +1,2 @@
+# VR Screen — Phase 1
+Hybrid architecture, web first. Existing public/, worker.js and server.js remain operational legacy v0 while VRSP v1 is developed separately. Shared protocol and pairing core are platform-independent JS; native clients will implement the documented wire contract. Windows capture: WGC/DXGI, WASAPI, WebRTC; Android: Kotlin, WebRTC/MediaCodec, GLES. Cloudflare and local adapters must be validated before migration. No native builds yet.

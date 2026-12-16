@@ -1,0 +1,17 @@
+import {decode,event} from '../../shared/protocol/vrsp.js';
+export class SessionCore {
+ constructor({random,now=Date.now,send}){this.random=random;this.now=now;this.send=send;this.rooms=new Map();this.clients=new Map();}
+ emit(s,t,p={},id=null){this.send(s,event(t,p,id));}
+ disconnect(s){const a=this.clients.get(s);this.clients.delete(s);if(!a?.room)return;const r=this.rooms.get(a.room);if(!r)return;if(r.owner===s){this.rooms.delete(a.room);for(const p of [...r.pending.keys(),...r.approved]){this.clients.delete(p);this.emit(p,'session.closed');}}else{r.pending.delete(s);r.approved.delete(s);this.emit(r.owner,'device.left',{deviceId:a.deviceId});}}
+ receive(s,raw){let m;try{m=decode(raw);this.handle(s,m);}catch(e){this.emit(s,'error',{code:e.message},m?.requestId);}}
+ handle(s,m){const p=m.payload;let a=this.clients.get(s);if(!a){a={count:0,window:this.now()};this.clients.set(s,a);}if(this.now()-a.window>=60000){a.window=this.now();a.count=0;}if(++a.count>240)throw Error('rate_limit');
+ const reply=(t,v)=>this.emit(s,t,v,m.requestId);
+ if(m.type==='heartbeat'){reply('heartbeat',{time:this.now()});return;}
+ if(m.type==='session.create'){if(a.room)throw Error('already_joined');let code;do{code=this.random(6);}while(this.rooms.has(code));const r={owner:s,sessionId:this.random(16),expires:this.now()+300000,pending:new Map(),approved:new Set()};this.rooms.set(code,r);Object.assign(a,{room:code,role:'tx'});reply('session.created',{code,sessionId:r.sessionId,expires:r.expires});return;}
+ if(m.type==='pair.request'){if(a.room)throw Error('already_joined');if((a.attempts=(a.attempts||0)+1)>5)throw Error('pair_limit');const code=String(p.code||'').toUpperCase();const r=this.rooms.get(code);if(!r||r.expires<this.now()||r.pending.size>=8||r.approved.size>=1)throw Error('pair_unavailable');const deviceId=this.random(16);Object.assign(a,{room:code,role:'rx',deviceId});r.pending.set(s,deviceId);reply('pair.pending',{deviceId});this.emit(r.owner,'pair.request',{deviceId,name:String(p.name||'Receiver').slice(0,80)});return;}
+ const r=this.rooms.get(a.room);if(!r)throw Error('not_joined');
+ if(m.type==='session.close'){if(r.owner!==s)throw Error('forbidden');this.disconnect(s);reply('session.closed',{});return;}
+ if(['pair.approve','pair.reject','pair.revoke'].includes(m.type)){if(r.owner!==s)throw Error('forbidden');const target=[...r.pending.keys(),...r.approved].find(x=>this.clients.get(x)?.deviceId===p.deviceId);if(!target)throw Error('unknown_device');if(m.type==='pair.approve'){if(!r.pending.has(target)||r.approved.size>=1||r.expires<this.now())throw Error('pair_unavailable');r.pending.delete(target);r.approved.add(target);this.emit(target,'pair.approved',{sessionId:r.sessionId});reply('pair.approved',{deviceId:p.deviceId});}else{this.disconnect(target);this.emit(target,'pair.revoked');reply('pair.revoked',{deviceId:p.deviceId});}return;}
+ if(m.type.startsWith('rtc.')){if(r.owner!==s&&!r.approved.has(s))throw Error('forbidden');if(m.type==='rtc.offer'&&r.owner!==s||m.type==='rtc.answer'&&r.owner===s)throw Error('forbidden');if(m.type==='rtc.ice'){if(!p.candidate||typeof p.candidate!=='object')throw Error('invalid_ice');}else if(p.description?.type!==m.type.slice(4)||typeof p.description.sdp!=='string')throw Error('invalid_sdp');const targets=r.owner===s?[...r.approved]:[r.owner];for(const t of targets)this.emit(t,m.type,p);return;}throw Error('unsupported');
+ }
+}
