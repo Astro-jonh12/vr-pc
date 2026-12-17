@@ -1,0 +1,2 @@
+# TURN Cloudflare
+No painel Cloudflare Realtime TURN, crie uma chave TURN. Configure TURN_KEY_ID e TURN_API_TOKEN como secrets do Worker, nunca no JavaScript público. O endpoint /api/ice gera credenciais temporárias de uma hora. Verifique preços e limites antes de habilitar. O endpoint atualmente é público: antes de produção aberta, restrinja emissão a sessões autenticadas e aplique rate limiting. WebRTC mantém ICE all, permitindo rota direta ou relay. Sem secrets, continua STUN apenas.
